@@ -1,6 +1,6 @@
 import { JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
-import { OPENING_CUES, countPhrase, cueForRemaining, prepareSpeech, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203c";
+import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203d";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -449,6 +449,10 @@ async function startPlan(style, seconds, triggerButton) {
 async function runOpeningCountdown(token) {
   session.phase = "countdown";
   updateButtons();
+  const name = planCue(session.style, session.durationMs / 1000);
+  showCountdown(name, false, true);
+  await speak(name);
+  if (token !== countdownToken) return false;
   const origin = performance.now();
   for (let index = 0; index < OPENING_CUES.length; index += 1) {
     const delay = origin + index * 1000 - performance.now();

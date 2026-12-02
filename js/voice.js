@@ -56,7 +56,18 @@ const CLIP_FILE = {
   "開始": "kaishi.wav",
   "停": "ting.wav",
   "沒有計到": "none.wav",
+  "一迴旋30秒": "single30.wav",
+  "一迴旋1分鐘": "single60.wav",
+  "一迴旋2分鐘": "single120.wav",
+  "二迴旋30秒": "double30.wav",
+  "二迴旋1分鐘": "double60.wav",
 };
+
+export function planCue(style, seconds) {
+  const styleName = style === "double" ? "二迴旋" : "一迴旋";
+  const length = Number(seconds) === 120 ? "2分鐘" : Number(seconds) === 60 ? "1分鐘" : "30秒";
+  return `${styleName}${length}`;
+}
 
 export function soundParts(text) {
   if (!text) return [];
@@ -70,10 +81,17 @@ let decoded = null;
 let loading = null;
 let sources = [];
 let playToken = 0;
+let waiters = [];
+
+function cancelWaiters() {
+  const pending = waiters;
+  waiters = [];
+  for (const done of pending) done();
+}
 
 const clipData = canPlay
   ? Promise.all(Object.entries(CLIP_FILE).map(async ([word, file]) => {
-    const response = await fetch(new URL(`../sounds/${file}?v=20261203c`, import.meta.url));
+    const response = await fetch(new URL(`../sounds/${file}?v=20261203d`, import.meta.url));
     if (!response.ok) throw new Error(`missing sound ${file}`);
     return [word, await response.arrayBuffer()];
   }))
@@ -119,17 +137,18 @@ function warmSounds() {
 
 export function speak(text) {
   const parts = soundParts(text);
-  if (!parts.length) return;
+  if (!parts.length) return Promise.resolve();
   const token = ++playToken;
   stopSources();
+  cancelWaiters();
   const ctx = unlockSound();
   if (!ctx) {
     speakWithSystem(text);
-    return;
+    return wait(Math.min(4000, Math.max(900, text.length * 280)), token);
   }
-  warmSounds().then((clips) => {
+  return warmSounds().then((clips) => {
     if (token !== playToken || !clips) return;
-    let when = ctx.currentTime + 0.02;
+    let when = ctx.currentTime + 0.05;
     for (const part of parts) {
       const buffer = clips.get(part);
       if (!buffer) continue;
@@ -141,11 +160,28 @@ export function speak(text) {
       gain.connect(ctx.destination);
       source.start(when);
       sources.push(source);
-      when += buffer.duration + 0.06;
+      when += buffer.duration + 0.12;
     }
+    return wait(Math.max(0, (when - ctx.currentTime) * 1000), token);
   }).catch((error) => {
     console.error(error);
-    if (token === playToken) speakWithSystem(text);
+    if (token !== playToken) return;
+    speakWithSystem(text);
+    return wait(Math.min(4000, Math.max(900, text.length * 280)), token);
+  });
+}
+
+function wait(ms, token) {
+  return new Promise((resolve) => {
+    if (token !== playToken) {
+      resolve();
+      return;
+    }
+    const timer = window.setTimeout(resolve, ms);
+    waiters.push(() => {
+      window.clearTimeout(timer);
+      resolve();
+    });
   });
 }
 
@@ -169,5 +205,6 @@ function stopSources() {
 export function stopSpeech() {
   playToken += 1;
   stopSources();
+  cancelWaiters();
   window.speechSynthesis?.cancel();
 }
