@@ -7,7 +7,7 @@ const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const SETTINGS_KEY = "rope-settings";
 const BEST_KEY = "rope-best";
-const SENSITIVITY = [0.0635, 0.0476, 0.0317, 0.0238, 0.0175];
+const SENSITIVITY = [0.0423, 0.0317, 0.0211, 0.0159, 0.0117];
 const SENSITIVITY_LABELS = ["很低", "較低", "標準", "較高", "很高"];
 const FALLBACK_CONNECTIONS = [
   [11, 12], [11, 13], [13, 15], [15, 17], [15, 19], [15, 21],
