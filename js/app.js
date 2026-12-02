@@ -1,4 +1,4 @@
-import { FootStepCounter, JumpCounter } from "./jump-counter.js?v=20261203o";
+import { FootStepCounter, JumpCounter, soleClearanceY } from "./jump-counter.js?v=20261203p";
 import { ropeHop } from "./motion.js";
 import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203m";
 
@@ -768,7 +768,7 @@ function stepLive(now) {
       if (signal) {
         const counting = session.phase === "running";
         const output = session.style === "run"
-          ? footCounter.update(signal.ankles, signal.scale, timestamp, counting)
+          ? footCounter.update(signal.soles, signal.scale, timestamp, counting)
           : counter.update(signal.y, signal.scale, timestamp, counting);
         latest = output;
         tracking = { lost: false, feetOk: signal.feetOk, scale: signal.scale, seenAt: timestamp };
@@ -811,15 +811,15 @@ function extractSignal(landmarks) {
   const shoulderY = (shoulderL.y + shoulderR.y) / 2;
   const scale = Math.abs(hipY - shoulderY);
   if (scale < 0.03) return null;
-  const leftAnkle = landmarks[27];
-  const rightAnkle = landmarks[28];
-  const anklePoint = (landmark) => {
-    if (!landmark || visibility(landmark) < 0.35 || !Number.isFinite(landmark.y)) return null;
-    return { y: landmark.y, z: Number.isFinite(landmark.z) ? landmark.z : 0 };
+  const solePart = (landmark) => (
+    landmark && visibility(landmark) >= 0.3 && Number.isFinite(landmark.y) ? landmark.y : null
+  );
+  const sole = (heel, toe) => {
+    const y = soleClearanceY([solePart(heel), solePart(toe)]);
+    return y == null ? null : { y };
   };
-  const ankles = [anklePoint(leftAnkle), anklePoint(rightAnkle)];
-  const ankleScore = Math.max(visibility(leftAnkle || {}), visibility(rightAnkle || {}));
-  return { y: hipY, scale, feetOk: ankleScore > 0.35, ankles };
+  const soles = [sole(landmarks[29], landmarks[31]), sole(landmarks[30], landmarks[32])];
+  return { y: hipY, scale, feetOk: soles.some(Boolean), soles };
 }
 
 function visibility(landmark) {
@@ -842,12 +842,12 @@ function currentStatus() {
   if (tracking.scale && tracking.scale < 0.09) return { text: "離太遠了，請把手機拿近一點", tone: "warn" };
   if (!latest.ready) return { text: "校正中，請先站好", tone: "warn" };
   if (!tracking.feetOk) {
-    if (session.style === "run") return { text: "請從正面拍攝，讓兩腳入鏡", tone: "warn" };
+    if (session.style === "run") return { text: "請從正面拍攝，讓兩腳腳底入鏡", tone: "warn" };
     if (session.phase === "running") return { text: "計次中，腳還沒完整入鏡", tone: "warn" };
     return { text: "看得到人了，再讓腳入鏡會更準", tone: "warn" };
   }
   if (session.style === "run" && session.phase === "running") {
-    return { text: latest.airborne ? "腳離地" : "每隻腳落地會計 1 次", tone: "ok" };
+    return { text: latest.airborne ? "腳底離地" : "腳底離地會計 1 次", tone: "ok" };
   }
   if (session.phase === "running" && latest.airborne) return { text: session.planLabel || "跳起來了", tone: "ok" };
   if (session.phase === "running") return { text: session.planLabel || "計次中", tone: "ok" };

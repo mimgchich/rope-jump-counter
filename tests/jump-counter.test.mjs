@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { FootStepCounter, JumpCounter } from "../js/jump-counter.js";
+import { FootStepCounter, JumpCounter, soleClearanceY } from "../js/jump-counter.js";
 import { ropeHop } from "../js/motion.js";
 import { countPhrase, cueForRemaining, numberToChinese, planCue, resultLine, soundParts } from "../js/voice.js";
 
@@ -196,6 +196,42 @@ check("counts each foot landing once from the front", () => {
   const leftHops = expectedHops(seconds, { hz: 1, start: 0.5 });
   const rightHops = expectedHops(seconds, { hz: 1, start: 1 });
   assert.ok(Math.abs(jumps - (leftHops + rightHops)) <= 1, `got ${jumps}, expected about ${leftHops + rightHops}`);
+});
+
+check("ignores a bent foot while the sole stays down", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const seconds = 6.2;
+  const scale = 0.2;
+  const ground = 0.72;
+  let jumps = 0;
+  const frames = Math.round(seconds * 30);
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const heel = ropeHop(t / 1000, { amplitude: 0.08, scale, hz: 2, start: 0.5, ground });
+    const sole = soleClearanceY([heel.y, ground]);
+    const result = counter.update([sole, ground], scale, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  assert.equal(soleClearanceY([0.5, ground]), ground);
+  assert.equal(jumps, 0);
+});
+
+check("counts when the whole sole leaves the ground", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const seconds = 6.2;
+  const scale = 0.2;
+  const ground = 0.72;
+  let jumps = 0;
+  const frames = Math.round(seconds * 30);
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const hop = ropeHop(t / 1000, { amplitude: 0.08, scale, hz: 2, start: 0.5, ground });
+    const sole = soleClearanceY([hop.y - 0.01, hop.y]);
+    const result = counter.update([sole, ground], scale, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  const expected = expectedHops(seconds, { hz: 2, start: 0.5 });
+  assert.ok(Math.abs(jumps - expected) <= 1, `got ${jumps}, expected about ${expected}`);
 });
 
 check("does not count a foot that stays down", () => {

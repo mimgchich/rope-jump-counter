@@ -1,3 +1,13 @@
+export function soleClearanceY(parts) {
+  const ys = [];
+  for (const part of parts || []) {
+    const y = typeof part === "number" ? part : part?.y;
+    if (Number.isFinite(y)) ys.push(y);
+  }
+  if (!ys.length) return null;
+  return Math.max(...ys);
+}
+
 function quantile(values, q) {
   const sorted = values.slice().sort((a, b) => a - b);
   const index = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * q)));
