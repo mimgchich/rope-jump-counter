@@ -61,7 +61,10 @@ const CLIP_FILE = {
   "一迴旋2分鐘": "single120.wav",
   "二迴旋30秒": "double30.wav",
   "二迴旋1分鐘": "double60.wav",
+  "恭喜您獲得": "gongxi.wav",
 };
+
+const CLIP_KEYS = Object.keys(CLIP_FILE).sort((left, right) => right.length - left.length);
 
 export function planCue(style, seconds) {
   const styleName = style === "double" ? "二迴旋" : "一迴旋";
@@ -69,10 +72,25 @@ export function planCue(style, seconds) {
   return `${styleName}${length}`;
 }
 
+export function resultLine(count) {
+  return `恭喜您獲得\n${countPhrase(count)}`;
+}
+
 export function soundParts(text) {
   if (!text) return [];
   if (CLIP_FILE[text]) return [text];
-  return [...text].filter((part) => CLIP_FILE[part]);
+  const parts = [];
+  let rest = String(text);
+  while (rest) {
+    const key = CLIP_KEYS.find((item) => rest.startsWith(item));
+    if (key) {
+      parts.push(key);
+      rest = rest.slice(key.length);
+      continue;
+    }
+    rest = rest.slice(1);
+  }
+  return parts;
 }
 
 const canPlay = typeof window !== "undefined" && !!(window.AudioContext || window.webkitAudioContext);
@@ -91,7 +109,7 @@ function cancelWaiters() {
 
 const clipData = canPlay
   ? Promise.all(Object.entries(CLIP_FILE).map(async ([word, file]) => {
-    const response = await fetch(new URL(`../sounds/${file}?v=20261203d`, import.meta.url));
+    const response = await fetch(new URL(`../sounds/${file}?v=20261203e`, import.meta.url));
     if (!response.ok) throw new Error(`missing sound ${file}`);
     return [word, await response.arrayBuffer()];
   }))

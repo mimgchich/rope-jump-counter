@@ -1,6 +1,6 @@
 import { JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
-import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203d";
+import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203e";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -502,11 +502,13 @@ function finishTest(now) {
   clearTimeout(session.announceTimer);
   session.announceTimer = setTimeout(() => {
     if (session.phase !== "result") return;
-    showCountdown(countPhrase(total), false, true);
-    speak(countPhrase(total));
-    session.announceTimer = setTimeout(() => {
-      if (session.phase === "result") hideCountdown();
-    }, 2600);
+    const line = resultLine(total);
+    showCountdown(line, false, true);
+    speak(line).then(() => {
+      session.announceTimer = setTimeout(() => {
+        if (session.phase === "result") hideCountdown();
+      }, 900);
+    });
   }, 850);
 }
 
