@@ -137,48 +137,67 @@ export class JumpCounter {
 
 export class FootStepCounter {
   constructor(options = {}) {
-    const sensitivity = options.sensitivity ?? 0.12;
-    this.left = new JumpCounter({ ...options, sensitivity });
-    this.right = new JumpCounter({ ...options, sensitivity });
-    this.count = 0;
-    this.lastStepAt = -Infinity;
-    this.minInterval = options.minInterval ?? 160;
+    this.step = new JumpCounter(options);
+    this.nearIndex = null;
+    this.switchVotes = 0;
   }
 
   reset() {
-    this.left.reset();
-    this.right.reset();
-    this.count = 0;
-    this.lastStepAt = -Infinity;
+    this.step.reset();
+    this.nearIndex = null;
+    this.switchVotes = 0;
   }
 
   setSensitivity(value) {
-    this.left.setSensitivity(value);
-    this.right.setSensitivity(value);
+    this.step.setSensitivity(value);
   }
 
   addManual() {
-    this.count += 1;
-    return this.count;
+    return this.step.addManual();
+  }
+
+  readFoot(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return { y: value, z: null };
+    if (value && Number.isFinite(value.y)) {
+      return { y: value.y, z: Number.isFinite(value.z) ? value.z : null };
+    }
+    return null;
+  }
+
+  choose(feet) {
+    const ready = [];
+    (feet || []).forEach((value, index) => {
+      const foot = this.readFoot(value);
+      if (foot) ready.push({ ...foot, index });
+    });
+    if (!ready.length) return null;
+    const ranked = ready.slice().sort((a, b) => (a.z ?? 0) - (b.z ?? 0) || a.index - b.index);
+    const closest = ranked[0];
+    if (this.nearIndex == null) {
+      this.nearIndex = closest.index;
+      return closest;
+    }
+    const current = ready.find((item) => item.index === this.nearIndex);
+    if (!current) return null;
+    const closerBy = current.z != null && closest.z != null ? current.z - closest.z : 0;
+    if (closest.index !== this.nearIndex && closerBy > 0.04) {
+      this.switchVotes += 1;
+      if (this.switchVotes >= 6) {
+        const count = this.step.count;
+        this.step.reset();
+        this.step.count = count;
+        this.nearIndex = closest.index;
+        this.switchVotes = 0;
+      }
+    } else {
+      this.switchVotes = 0;
+    }
+    return ready.find((item) => item.index === this.nearIndex) || null;
   }
 
   update(feet, scale, now, countEnabled = true) {
-    const allow = countEnabled && now - this.lastStepAt >= this.minInterval;
-    const footY = (value) => (typeof value === "number" ? value : Number.NaN);
-    const left = this.left.update(footY(feet?.[0]), scale, now, allow);
-    const right = this.right.update(footY(feet?.[1]), scale, now, allow && !left.jumped);
-    const jumped = Boolean(left.jumped || right.jumped);
-    if (jumped) {
-      this.count += 1;
-      this.lastStepAt = now;
-    }
-    return {
-      jumped,
-      ready: left.ready || right.ready,
-      airborne: left.airborne || right.airborne,
-      level: Math.max(left.level, right.level),
-      height: Math.max(left.height, right.height),
-      count: this.count,
-    };
+    const near = this.choose(feet);
+    const output = this.step.update(near ? near.y : Number.NaN, scale, now, countEnabled);
+    return { ...output, count: this.step.count };
   }
 }

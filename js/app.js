@@ -1,4 +1,4 @@
-import { FootStepCounter, JumpCounter } from "./jump-counter.js";
+import { FootStepCounter, JumpCounter } from "./jump-counter.js?v=20261203n";
 import { ropeHop } from "./motion.js";
 import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203m";
 
@@ -813,8 +813,11 @@ function extractSignal(landmarks) {
   if (scale < 0.03) return null;
   const leftAnkle = landmarks[27];
   const rightAnkle = landmarks[28];
-  const ankleY = (landmark) => (landmark && visibility(landmark) >= 0.35 ? landmark.y : null);
-  const ankles = [ankleY(leftAnkle), ankleY(rightAnkle)];
+  const anklePoint = (landmark) => {
+    if (!landmark || visibility(landmark) < 0.35 || !Number.isFinite(landmark.y)) return null;
+    return { y: landmark.y, z: Number.isFinite(landmark.z) ? landmark.z : 0 };
+  };
+  const ankles = [anklePoint(leftAnkle), anklePoint(rightAnkle)];
   const ankleScore = Math.max(visibility(leftAnkle || {}), visibility(rightAnkle || {}));
   return { y: hipY, scale, feetOk: ankleScore > 0.35, ankles };
 }
@@ -830,7 +833,7 @@ function currentStatus() {
   }
   if (session.phase === "result") return { text: `${session.planLabel}，共 ${scoreCount()} 下`, tone: "ok" };
   if (session.phase === "countdown") {
-    return { text: session.style === "run" ? "請從側面拍，聽倒數" : "聽倒數，準備跳", tone: "ok" };
+    return { text: session.style === "run" ? "側面拍，只算靠近手機的腳" : "聽倒數，準備跳", tone: "ok" };
   }
   if (modelError) return { text: "模型載入失敗，請檢查網路後重新整理", tone: "bad" };
   if (!landmarker) return { text: "正在準備辨識模型", tone: "warn" };
@@ -839,12 +842,12 @@ function currentStatus() {
   if (tracking.scale && tracking.scale < 0.09) return { text: "離太遠了，請把手機拿近一點", tone: "warn" };
   if (!latest.ready) return { text: "校正中，請先站好", tone: "warn" };
   if (!tracking.feetOk) {
-    if (session.style === "run") return { text: "請從側面拍攝，讓單腳入鏡", tone: "warn" };
+    if (session.style === "run") return { text: "請從側面拍，讓靠近手機的腳入鏡", tone: "warn" };
     if (session.phase === "running") return { text: "計次中，腳還沒完整入鏡", tone: "warn" };
     return { text: "看得到人了，再讓腳入鏡會更準", tone: "warn" };
   }
   if (session.style === "run" && session.phase === "running") {
-    return { text: latest.airborne ? "單腳離地" : "單腳踏下會計 1 次", tone: "ok" };
+    return { text: latest.airborne ? "靠近的腳離地" : "靠近的腳落地會計 1 次", tone: "ok" };
   }
   if (session.phase === "running" && latest.airborne) return { text: session.planLabel || "跳起來了", tone: "ok" };
   if (session.phase === "running") return { text: session.planLabel || "計次中", tone: "ok" };

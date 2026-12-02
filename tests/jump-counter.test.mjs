@@ -178,7 +178,7 @@ check("speaks the final count in Chinese", () => {
   assert.deepEqual(soundParts(resultLine(0)), ["恭喜您獲得", "沒有計到"]);
 });
 
-check("counts each foot landing once during a running step", () => {
+check("counts only the foot closer to the phone", () => {
   const counter = new FootStepCounter({ sensitivity: 0.12 });
   const seconds = 6.2;
   const scale = 0.2;
@@ -188,14 +188,29 @@ check("counts each foot landing once during a running step", () => {
   for (let i = 0; i < frames; i += 1) {
     const t = (i * 1000) / 30;
     const time = t / 1000;
-    const left = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 0.5, ground });
-    const right = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 1, ground });
-    const result = counter.update([left.y, right.y], scale, t, true);
+    const near = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 0.5, ground });
+    const far = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 1, ground });
+    const result = counter.update([{ y: near.y, z: 0 }, { y: far.y, z: 0.3 }], scale, t, true);
     if (result.jumped) jumps += 1;
   }
-  const leftHops = expectedHops(seconds, { hz: 1, start: 0.5 });
-  const rightHops = expectedHops(seconds, { hz: 1, start: 1 });
-  assert.ok(Math.abs(jumps - (leftHops + rightHops)) <= 1, `got ${jumps}`);
+  const nearHops = expectedHops(seconds, { hz: 1, start: 0.5 });
+  assert.ok(Math.abs(jumps - nearHops) <= 1, `got ${jumps}, expected about ${nearHops}`);
+});
+
+check("ignores the foot farther from the phone", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const seconds = 6.2;
+  const scale = 0.2;
+  const ground = 0.72;
+  let jumps = 0;
+  const frames = Math.round(seconds * 30);
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const far = ropeHop(t / 1000, { amplitude: 0.08, scale, hz: 2, start: 0.5, ground });
+    const result = counter.update([{ y: ground, z: 0 }, { y: far.y, z: 0.3 }], scale, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  assert.equal(jumps, 0);
 });
 
 check("does not count a foot that stays down", () => {
