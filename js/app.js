@@ -1,5 +1,6 @@
 import { JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
+import { OPENING_CUES, countPhrase, cueForRemaining, prepareSpeech, speak, stopSpeech } from "./voice.js";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -35,6 +36,10 @@ const elapsedEl = document.querySelector("#elapsed");
 const paceEl = document.querySelector("#pace");
 const averageEl = document.querySelector("#average");
 const bestEl = document.querySelector("#best");
+const scoreCard = document.querySelector(".score-card");
+const plansEl = document.querySelector("#plans");
+const runControls = document.querySelector("#run-controls");
+const timeLabel = document.querySelector("#time-label");
 const startBtn = document.querySelector("#start-btn");
 const resetBtn = document.querySelector("#reset-btn");
 const openBtn = document.querySelector("#open-camera");
@@ -61,6 +66,12 @@ const session = {
   demoT0: 0,
   demoDone: false,
   demoStopped: false,
+  style: "single",
+  multiplier: 1,
+  durationMs: 0,
+  planLabel: "",
+  lastSpokenSecond: null,
+  announceTimer: 0,
 };
 
 let settings = loadSettings();
@@ -83,6 +94,7 @@ let detectTimes = [];
 let lastFpsUi = 0;
 let wakeLock = null;
 let audioCtx = null;
+let startingPlan = false;
 
 video.playsInline = true;
 video.muted = true;
@@ -109,12 +121,21 @@ demoBtn.addEventListener("click", () => {
 });
 startBtn.addEventListener("click", onPrimary);
 resetBtn.addEventListener("click", () => {
+  if (session.phase === "result") {
+    cancelTest();
+    return;
+  }
   cancelCountdown();
   if (session.mode === "demo") {
     startDemo();
     return;
   }
   resetCounting();
+});
+plansEl.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-seconds]");
+  if (!button) return;
+  startPlan(button.dataset.style, Number(button.dataset.seconds));
 });
 flipBtn.addEventListener("click", flipCamera);
 settingsBtn.addEventListener("click", () => setSettingsOpen(settingsPanel.hidden));
@@ -133,7 +154,8 @@ vibrateInput.addEventListener("change", () => {
   saveSettings();
 });
 manualBtn.addEventListener("click", () => {
-  counter.addManual();
+  const times = session.multiplier || 1;
+  for (let index = 0; index < times; index += 1) counter.addManual();
   onJump(performance.now());
 });
 
@@ -197,6 +219,10 @@ function readBest() {
 }
 
 function renderBest(best = readBest()) {
+  if (session.planLabel && session.mode === "live" && session.phase !== "idle") {
+    bestEl.textContent = session.planLabel;
+    return;
+  }
   bestEl.textContent = best > 0 ? `最高 ${best} 下` : "還沒有紀錄";
 }
 
@@ -366,6 +392,131 @@ function showHud() {
   updateButtons();
 }
 
+function scoreCount() {
+  return counter.count * (session.multiplier || 1);
+}
+
+function planName(style, seconds) {
+  const styleName = style === "double" ? "二迴旋" : "一迴旋";
+  const length = seconds === 120 ? "2分鐘" : seconds === 60 ? "1分鐘" : `${seconds}秒`;
+  return `${styleName} · ${length}`;
+}
+
+async function ensureStream() {
+  const live = stream?.getVideoTracks?.().some((track) => track.readyState === "live");
+  if (live && video.srcObject) return true;
+  await openCamera();
+  return Boolean(stream);
+}
+
+async function startPlan(style, seconds) {
+  if (startingPlan || session.phase === "countdown" || session.phase === "running") return;
+  if (!Number.isFinite(seconds) || seconds <= 0) return;
+  startingPlan = true;
+  prepareSpeech();
+  try {
+    const ready = await ensureStream();
+    if (!ready) return;
+    clearAnnouncements();
+    const token = ++countdownToken;
+    resetCounting();
+    session.mode = "live";
+    session.style = style === "double" ? "double" : "single";
+    session.multiplier = session.style === "double" ? 2 : 1;
+    session.durationMs = seconds * 1000;
+    session.planLabel = planName(session.style, seconds);
+    session.lastSpokenSecond = null;
+    showHud();
+    const started = await runOpeningCountdown(token);
+    if (!started || token !== countdownToken) return;
+    session.phase = "running";
+    session.startedAt = performance.now();
+    session.accumulated = 0;
+    session.lastSpokenSecond = null;
+    updateButtons();
+    requestWakeLock();
+  } finally {
+    startingPlan = false;
+  }
+}
+
+async function runOpeningCountdown(token) {
+  session.phase = "countdown";
+  updateButtons();
+  const origin = performance.now();
+  for (let index = 0; index < OPENING_CUES.length; index += 1) {
+    const delay = origin + index * 1000 - performance.now();
+    if (delay > 0) await sleep(delay);
+    if (token !== countdownToken) return false;
+    showCountdown(OPENING_CUES[index]);
+    speak(OPENING_CUES[index]);
+  }
+  await sleep(350);
+  if (token !== countdownToken) return false;
+  hideCountdown();
+  return true;
+}
+
+function watchTimer(now) {
+  if (session.mode !== "live" || session.phase !== "running" || !session.durationMs) return;
+  const remaining = session.durationMs - (now - session.startedAt);
+  const cue = cueForRemaining(remaining, session.lastSpokenSecond);
+  if (cue.done) {
+    finishTest(now);
+    return;
+  }
+  if (cue.speak) {
+    session.lastSpokenSecond = cue.second;
+    showCountdown(cue.speak);
+    speak(cue.speak);
+  } else if (cue.second == null || cue.second > 5) {
+    hideCountdown();
+  }
+}
+
+function finishTest(now) {
+  if (session.phase === "result") return;
+  session.accumulated = session.durationMs;
+  session.clockAt = now;
+  session.phase = "result";
+  session.lastSpokenSecond = 0;
+  hideCountdown();
+  releaseWakeLock();
+  stopStream();
+  const total = scoreCount();
+  renderCount(total, true);
+  rememberBest(total);
+  updateStats(now, true);
+  updateButtons();
+  speak("停");
+  clearTimeout(session.announceTimer);
+  session.announceTimer = setTimeout(() => {
+    if (session.phase !== "result") return;
+    showCountdown(countPhrase(total), false, true);
+    speak(countPhrase(total));
+    session.announceTimer = setTimeout(() => {
+      if (session.phase === "result") hideCountdown();
+    }, 2600);
+  }, 850);
+}
+
+function clearAnnouncements() {
+  stopSpeech();
+  clearTimeout(session.announceTimer);
+  session.announceTimer = 0;
+}
+
+function cancelTest() {
+  countdownToken += 1;
+  clearAnnouncements();
+  hideCountdown();
+  resetCounting();
+  session.phase = "idle";
+  session.durationMs = 0;
+  session.planLabel = "";
+  updateButtons();
+}
+
 function updateChrome() {
   flipBtn.hidden = !(session.mode === "live" && cameras.length > 1);
 }
@@ -396,36 +547,16 @@ async function onPrimary() {
     await openCamera();
     return;
   }
-  if (session.phase === "idle") await beginCountdown();
-  else if (session.phase === "countdown") cancelCountdown();
-  else if (session.phase === "running") pause();
-  else if (session.phase === "paused") resume();
-}
-
-async function beginCountdown() {
-  if (settings.sound) ensureAudio();
-  const token = ++countdownToken;
-  session.phase = "countdown";
-  updateButtons();
-  for (const label of ["3", "2", "1"]) {
-    showCountdown(label);
-    beep(520, 0.09, 0.05);
-    await sleep(680);
-    if (token !== countdownToken) return;
+  if (session.phase === "result") {
+    await startPlan(session.style, session.durationMs / 1000);
+    return;
   }
-  showCountdown("跳");
-  beep(760, 0.12, 0.06);
-  await sleep(420);
-  if (token !== countdownToken) return;
-  hideCountdown();
-  session.phase = "running";
-  session.startedAt = performance.now();
-  updateButtons();
-  requestWakeLock();
+  if (session.phase === "countdown" || session.phase === "running") cancelTest();
 }
 
 function cancelCountdown() {
   countdownToken += 1;
+  stopSpeech();
   hideCountdown();
   if (session.phase === "countdown") session.phase = "idle";
   updateButtons();
@@ -459,6 +590,10 @@ function resetCounting() {
   session.accumulated = 0;
   session.startedAt = 0;
   session.clockAt = 0;
+  session.multiplier = 1;
+  session.durationMs = 0;
+  session.planLabel = "";
+  session.lastSpokenSecond = null;
   hint.hidden = true;
   renderCount(0, false);
   updateStats(performance.now(), true);
@@ -467,26 +602,43 @@ function resetCounting() {
 }
 
 function updateButtons() {
+  const choosing = session.mode === "live" && session.phase === "idle";
+  const busy = session.mode === "live" && (session.phase === "countdown" || session.phase === "running");
+  const result = session.mode === "live" && session.phase === "result";
+  plansEl.hidden = !choosing;
+  runControls.hidden = choosing;
+  scoreCard.classList.toggle("is-choosing", choosing);
+  resetBtn.hidden = busy;
+  runControls.classList.toggle("is-single", busy);
+  timeLabel.textContent = session.durationMs && session.mode === "live" && session.phase !== "idle" ? "剩餘" : "時間";
+  resetBtn.textContent = result ? "重選時間" : "歸零";
+
   let label = "開始";
   if (session.mode !== "live") label = session.mode === "demo" && !session.demoDone ? "改用攝影機" : "開啟攝影機";
-  else if (session.phase === "countdown") label = "取消";
-  else if (session.phase === "running") label = "暫停";
-  else if (session.phase === "paused") label = "繼續";
+  else if (busy) label = "取消";
+  else if (result) label = "再測一次";
   startBtn.textContent = label;
-  startBtn.className = label === "暫停" || label === "取消" ? "btn btn-ghost" : "btn btn-primary";
+  startBtn.className = label === "取消" ? "btn btn-ghost" : "btn btn-primary";
+  renderBest();
 }
 
 function onJump(now) {
-  renderCount(counter.count, true);
+  const total = scoreCount();
+  renderCount(total, true);
   jumpTimes.push(now);
   flash.classList.remove("on");
   void flash.offsetWidth;
   flash.classList.add("on");
-  const tenth = counter.count % 10 === 0;
-  beep(tenth ? 1240 : 980, tenth ? 0.1 : 0.07, 0.045);
-  if (settings.vibrate) navigator.vibrate?.(tenth ? [16, 30, 16] : 12);
-  rememberBest(counter.count);
-  countWrap.setAttribute("aria-label", `已跳 ${counter.count} 下`);
+  const remaining = session.durationMs && session.phase === "running"
+    ? session.durationMs - (now - session.startedAt)
+    : Infinity;
+  if (remaining > 5000) {
+    const tenth = total % 10 === 0;
+    beep(tenth ? 1240 : 980, tenth ? 0.1 : 0.07, 0.045);
+  }
+  if (settings.vibrate && remaining > 5000) navigator.vibrate?.(total % 10 === 0 ? [16, 30, 16] : 12);
+  rememberBest(total);
+  countWrap.setAttribute("aria-label", `已跳 ${total} 下`);
   updateStats(now, true);
 }
 
@@ -517,7 +669,14 @@ function loop(now) {
 function tick(now) {
   resize();
   if (session.mode === "demo") stepDemo(now);
-  else if (session.mode === "live") stepLive(now);
+  else if (session.mode === "live") {
+    stepLive(now);
+    watchTimer(now);
+  }
+  if ((session.phase === "running" || session.phase === "countdown") && now - tick.speechKeep > 4000) {
+    tick.speechKeep = now;
+    window.speechSynthesis?.resume();
+  }
   meterFill.style.transform = `scaleX(${tracking.lost ? 0 : latest.level || 0})`;
   updateStats(now, false);
   updateHint(now);
@@ -532,6 +691,7 @@ function tick(now) {
       : "辨識速度 —";
   }
 }
+tick.speechKeep = 0;
 
 function stepDemo(now) {
   const hop = { amplitude: 0.07, scale: 0.22, hz: 2, start: 0.5 };
@@ -640,6 +800,8 @@ function currentStatus() {
     if (session.demoDone) return { text: `示範結束，數到 ${counter.count} 下`, tone: "ok" };
     return { text: "示範中", tone: "ok" };
   }
+  if (session.phase === "result") return { text: `${session.planLabel}，共 ${scoreCount()} 下`, tone: "ok" };
+  if (session.phase === "countdown") return { text: "聽倒數，準備跳", tone: "ok" };
   if (modelError) return { text: "模型載入失敗，請檢查網路後重新整理", tone: "bad" };
   if (!landmarker) return { text: "正在準備辨識模型", tone: "warn" };
   if (!video.videoWidth) return { text: "正在開啟攝影機", tone: "warn" };
@@ -650,10 +812,10 @@ function currentStatus() {
     if (session.phase === "running") return { text: "計次中，腳還沒完整入鏡", tone: "warn" };
     return { text: "看得到人了，再讓腳入鏡會更準", tone: "warn" };
   }
-  if (session.phase === "countdown") return { text: "準備跳", tone: "ok" };
-  if (session.phase === "running" && latest.airborne) return { text: "跳起來了", tone: "ok" };
-  if (session.phase === "running") return { text: "計次中", tone: "ok" };
+  if (session.phase === "running" && latest.airborne) return { text: session.planLabel || "跳起來了", tone: "ok" };
+  if (session.phase === "running") return { text: session.planLabel || "計次中", tone: "ok" };
   if (session.phase === "paused") return { text: "已暫停", tone: "warn" };
+  if (session.mode === "live") return { text: "選一個時間開始", tone: "ok" };
   return { text: "可以開始了", tone: "ok" };
 }
 
@@ -680,14 +842,24 @@ function updateStats(now, force) {
   if (!force && now - updateStats.last < 200) return;
   updateStats.last = now;
   const stamp = session.phase === "running" ? now : session.clockAt || now;
-  elapsedEl.textContent = formatClock(elapsedNow(now));
+  elapsedEl.textContent = formatClock(displayedTime(now));
   paceEl.textContent = formatRate(currentPace(stamp));
   averageEl.textContent = formatRate(currentAverage(now));
 }
 updateStats.last = 0;
 
+function displayedTime(now) {
+  if (session.durationMs && session.mode === "live" && session.phase !== "idle") {
+    if (session.phase === "running") return Math.max(0, session.durationMs - (now - session.startedAt));
+    if (session.phase === "result") return 0;
+    return session.durationMs;
+  }
+  return elapsedNow(now);
+}
+
 function elapsedNow(now) {
   if (session.phase === "running") return session.accumulated + (now - session.startedAt);
+  if (session.phase === "result" && session.durationMs) return session.durationMs;
   return session.accumulated;
 }
 
@@ -696,13 +868,13 @@ function currentPace(now) {
   if (recent.length < 2) return 0;
   const span = recent[recent.length - 1] - recent[0];
   if (span < 700) return 0;
-  return Math.round(((recent.length - 1) * 60000) / span);
+  return Math.round((((recent.length - 1) * 60000) / span) * (session.multiplier || 1));
 }
 
 function currentAverage(now) {
   const elapsed = elapsedNow(now);
-  if (elapsed < 1200 || counter.count < 1) return 0;
-  return Math.round(counter.count / (elapsed / 60000));
+  if (elapsed < 1200 || scoreCount() < 1) return 0;
+  return Math.round(scoreCount() / (elapsed / 60000));
 }
 
 function formatClock(ms) {
@@ -716,9 +888,11 @@ function formatRate(value) {
   return value > 0 ? String(value) : "—";
 }
 
-function showCountdown(label) {
+function showCountdown(label, numeric = false, longText = false) {
   countdownEl.hidden = false;
   countdownEl.textContent = label;
+  countdownEl.classList.toggle("is-number", numeric);
+  countdownEl.classList.toggle("is-long", longText);
 }
 
 function hideCountdown() {

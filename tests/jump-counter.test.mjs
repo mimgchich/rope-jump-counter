@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { JumpCounter } from "../js/jump-counter.js";
 import { ropeHop } from "../js/motion.js";
+import { countPhrase, cueForRemaining, numberToChinese } from "../js/voice.js";
 
 function simulate(seconds, options = {}, mutate) {
   const counter = new JumpCounter({ sensitivity: options.sensitivity ?? 0.1 });
@@ -144,6 +145,28 @@ check("reset clears the count and can count again", () => {
   }
   assert.ok(jumps >= 9, `got ${jumps}`);
   assert.equal(first.counter.addManual(), jumps + 1);
+});
+
+check("speaks the final count in Chinese", () => {
+  assert.equal(numberToChinese(0), "零");
+  assert.equal(numberToChinese(10), "十");
+  assert.equal(numberToChinese(15), "十五");
+  assert.equal(numberToChinese(20), "二十");
+  assert.equal(numberToChinese(21), "二十一");
+  assert.equal(numberToChinese(101), "一百零一");
+  assert.equal(numberToChinese(110), "一百一十");
+  assert.equal(numberToChinese(123), "一百二十三");
+  assert.equal(countPhrase(86), "八十六下");
+  assert.equal(countPhrase(0), "沒有計到");
+});
+
+check("counts down the last five seconds and then stops", () => {
+  assert.deepEqual(cueForRemaining(5300, null), { done: false, speak: null, second: null });
+  assert.deepEqual(cueForRemaining(5000, null), { done: false, speak: "五", second: 5 });
+  assert.deepEqual(cueForRemaining(4600, 5), { done: false, speak: null, second: 5 });
+  assert.deepEqual(cueForRemaining(4000, 5), { done: false, speak: "四", second: 4 });
+  assert.deepEqual(cueForRemaining(1000, 2), { done: false, speak: "一", second: 1 });
+  assert.deepEqual(cueForRemaining(0, 1), { done: true, speak: "停", second: 0 });
 });
 
 const failed = cases.filter((line) => line.startsWith("FAIL"));

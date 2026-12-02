@@ -383,12 +383,47 @@ h1 {
   font-size: 13px;
 }
 
+.plans {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.plan-title {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.plan-row.two { grid-template-columns: repeat(2, 1fr); }
+
+.plan-btn {
+  height: 48px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+
+.score-card.is-choosing .count-wrap,
+.score-card.is-choosing .meter,
+.score-card.is-choosing .stats,
+.score-card.is-choosing .best { display: none; }
+
 .controls {
   display: grid;
   grid-template-columns: 0.72fr 1.4fr;
   gap: 10px;
   margin-top: 14px;
 }
+
+.controls.is-single { grid-template-columns: 1fr; }
 
 .btn {
   height: 54px;
@@ -489,16 +524,27 @@ input[type="range"] {
 
 #countdown {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 18%;
+  left: 16px;
+  right: 16px;
+  top: 16%;
   z-index: 7;
   text-align: center;
   pointer-events: none;
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-size: clamp(88px, 22vw, 160px);
+  font-weight: 700;
+  line-height: 1.05;
+  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+#countdown.is-number {
   font-family: Oswald, "Arial Narrow", sans-serif;
   font-size: clamp(120px, 34vw, 200px);
-  line-height: 1;
-  text-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+#countdown.is-long {
+  top: 20%;
+  font-size: clamp(40px, 9vw, 68px);
 }
 
 @media (max-height: 700px) {

@@ -68,9 +68,9 @@
       <ul class="steps">
         <li><span>1</span>手機直立擺好，從頭到腳都要入鏡。</li>
         <li><span>2</span>側面拍攝最準，正面也可以。</li>
-        <li><span>3</span>按下開始，倒數結束就開始計。</li>
+        <li><span>3</span>選好時間，聽完倒數再開始跳。</li>
       </ul>
-      <p class="note">以身體跳起來的次數計算。單搖時，就等於繩子轉的次數。</p>
+      <p class="note">一迴旋每跳一下算 1 次。二迴旋每跳一下算 2 次。</p>
       <p class="privacy">畫面只在這支手機上運算，不會上傳。第一次使用需要網路，用來載入辨識模型。</p>
       <div class="welcome-actions">
         <button type="button" id="open-camera" class="btn btn-primary">開啟攝影機</button>
@@ -96,7 +96,7 @@
         <p id="hint" class="hint" hidden></p>
         <dl class="stats">
           <div>
-            <dt>時間</dt>
+            <dt id="time-label">時間</dt>
             <dd id="elapsed">00:00</dd>
           </div>
           <div>
@@ -111,7 +111,20 @@
           </div>
         </dl>
         <div class="best" id="best">還沒有紀錄</div>
-        <div class="controls">
+        <div id="plans" class="plans" hidden>
+          <p class="plan-title">一迴旋</p>
+          <div class="plan-row">
+            <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="30">30秒</button>
+            <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="60">1分鐘</button>
+            <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="120">2分鐘</button>
+          </div>
+          <p class="plan-title">二迴旋</p>
+          <div class="plan-row two">
+            <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="30">30秒</button>
+            <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="60">1分鐘</button>
+          </div>
+        </div>
+        <div class="controls" id="run-controls">
           <button type="button" id="reset-btn" class="btn btn-ghost">歸零</button>
           <button type="button" id="start-btn" class="btn btn-primary">開始</button>
         </div>
@@ -140,7 +153,7 @@
         <input id="vibrate" type="checkbox" checked>
       </label>
       <p id="fps" class="field-help">辨識速度 —</p>
-      <p class="field-help">把手機立著，鏡頭對準全身。單搖會一跳一計；雙搖仍以人跳起來的次數計算。</p>
+      <p class="field-help">把手機立著，鏡頭對準全身。一迴旋每跳算 1 次，二迴旋每跳算 2 次。</p>
       <button type="button" id="manual-btn" class="btn btn-ghost">補記一下</button>
       <button type="button" id="settings-done" class="btn btn-primary">完成</button>
     </section>
