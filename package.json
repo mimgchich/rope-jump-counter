@@ -1,0 +1,9 @@
+{
+  "name": "rope-jump-counter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node tests/jump-counter.test.mjs"
+  }
+}

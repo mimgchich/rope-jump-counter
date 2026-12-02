@@ -1,0 +1,20 @@
+{
+  "name": "跳繩計次",
+  "short_name": "跳繩計次",
+  "description": "用手機攝影機自動計算跳繩次數",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070807",
+  "theme_color": "#070807",
+  "lang": "zh-Hant",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
