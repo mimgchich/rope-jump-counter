@@ -44,6 +44,7 @@ const startBtn = document.querySelector("#start-btn");
 const resetBtn = document.querySelector("#reset-btn");
 const openBtn = document.querySelector("#open-camera");
 const demoBtn = document.querySelector("#demo-btn");
+const reloadBtn = document.querySelector("#reload-btn");
 const flipBtn = document.querySelector("#flip-btn");
 const settingsBtn = document.querySelector("#settings-btn");
 const settingsDone = document.querySelector("#settings-done");
@@ -114,6 +115,7 @@ const landmarkerReady = loadLandmarker()
     modelError = error;
   });
 
+reloadBtn.addEventListener("click", reloadApp);
 openBtn.addEventListener("click", () => openCamera());
 demoBtn.addEventListener("click", () => {
   if (settings.sound) ensureAudio();
@@ -1077,6 +1079,13 @@ async function requestWakeLock() {
 function releaseWakeLock() {
   wakeLock?.release?.().catch(() => {});
   wakeLock = null;
+}
+
+function reloadApp() {
+  stopSpeech();
+  const url = new URL(location.href);
+  url.searchParams.set("fresh", String(Date.now()));
+  location.replace(url.href);
 }
 
 function sleep(ms) {

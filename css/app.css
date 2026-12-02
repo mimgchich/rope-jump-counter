@@ -136,6 +136,14 @@ input:focus-visible {
   color: #14180c;
 }
 
+.reload-btn {
+  width: auto;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
 #welcome {
   position: absolute;
   inset: 0;
