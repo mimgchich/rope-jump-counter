@@ -1,6 +1,6 @@
 import { JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
-import { OPENING_CUES, countPhrase, cueForRemaining, prepareSpeech, speak, stopSpeech } from "./voice.js";
+import { OPENING_CUES, countPhrase, cueForRemaining, prepareSpeech, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203c";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -95,7 +95,6 @@ let lastLandmarks = null;
 let detectTimes = [];
 let lastFpsUi = 0;
 let wakeLock = null;
-let audioCtx = null;
 let startingPlan = false;
 
 video.playsInline = true;
@@ -1064,13 +1063,7 @@ function beep(freq, duration, gainValue) {
 }
 
 function ensureAudio() {
-  if (!audioCtx) {
-    const AudioContext = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContext) return null;
-    audioCtx = new AudioContext();
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
+  return unlockSound();
 }
 
 async function requestWakeLock() {

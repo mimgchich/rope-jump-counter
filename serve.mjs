@@ -18,6 +18,7 @@ const types = {
   ".wasm": "application/wasm",
   ".ico": "image/x-icon",
   ".png": "image/png",
+  ".wav": "audio/wav",
 };
 
 function resolveRequest(urlPath) {

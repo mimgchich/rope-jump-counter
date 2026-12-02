@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { JumpCounter } from "../js/jump-counter.js";
 import { ropeHop } from "../js/motion.js";
-import { countPhrase, cueForRemaining, numberToChinese } from "../js/voice.js";
+import { countPhrase, cueForRemaining, numberToChinese, soundParts } from "../js/voice.js";
 
 function simulate(seconds, options = {}, mutate) {
   const counter = new JumpCounter({ sensitivity: options.sensitivity ?? 0.1 });
@@ -158,6 +158,9 @@ check("speaks the final count in Chinese", () => {
   assert.equal(numberToChinese(123), "一百二十三");
   assert.equal(countPhrase(86), "八十六下");
   assert.equal(countPhrase(0), "沒有計到");
+  assert.deepEqual(soundParts("開始"), ["開始"]);
+  assert.deepEqual(soundParts(countPhrase(123)), ["一", "百", "二", "十", "三", "下"]);
+  assert.deepEqual(soundParts(countPhrase(0)), ["沒有計到"]);
 });
 
 check("counts down the last five seconds and then stops", () => {
