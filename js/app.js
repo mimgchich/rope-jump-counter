@@ -428,7 +428,7 @@ async function startPlan(style, seconds, triggerButton) {
     resetCounting();
     session.mode = "live";
     session.style = style === "double" ? "double" : "single";
-    session.multiplier = session.style === "double" ? 2 : 1;
+    session.multiplier = 1;
     session.durationMs = seconds * 1000;
     session.planLabel = planName(session.style, seconds);
     session.lastSpokenSecond = null;
