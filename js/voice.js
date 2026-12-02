@@ -61,13 +61,16 @@ const CLIP_FILE = {
   "一跳一廻旋併腳跳2分鐘": "single120.wav",
   "一跳二廻旋30秒": "double30.wav",
   "一跳二廻旋1分鐘": "double60.wav",
+  "一廻旋跑步跳30秒": "run30.wav",
+  "一廻旋跑步跳1分鐘": "run60.wav",
+  "一廻旋跑步跳2分鐘": "run120.wav",
   "恭喜您獲得": "gongxi.wav",
 };
 
 const CLIP_KEYS = Object.keys(CLIP_FILE).sort((left, right) => right.length - left.length);
 
 export function planCue(style, seconds) {
-  const styleName = style === "double" ? "一跳二廻旋" : "一跳一廻旋併腳跳";
+  const styleName = style === "double" ? "一跳二廻旋" : style === "run" ? "一廻旋跑步跳" : "一跳一廻旋併腳跳";
   const length = Number(seconds) === 120 ? "2分鐘" : Number(seconds) === 60 ? "1分鐘" : "30秒";
   return `${styleName}${length}`;
 }
@@ -109,7 +112,7 @@ function cancelWaiters() {
 
 const clipData = canPlay
   ? Promise.all(Object.entries(CLIP_FILE).map(async ([word, file]) => {
-    const response = await fetch(new URL(`../sounds/${file}?v=20261203h`, import.meta.url));
+    const response = await fetch(new URL(`../sounds/${file}?v=20261203m`, import.meta.url));
     if (!response.ok) throw new Error(`missing sound ${file}`);
     return [word, await response.arrayBuffer()];
   }))

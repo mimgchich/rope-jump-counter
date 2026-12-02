@@ -134,3 +134,51 @@ export class JumpCounter {
     return this.snapshot(jumped);
   }
 }
+
+export class FootStepCounter {
+  constructor(options = {}) {
+    const sensitivity = options.sensitivity ?? 0.12;
+    this.left = new JumpCounter({ ...options, sensitivity });
+    this.right = new JumpCounter({ ...options, sensitivity });
+    this.count = 0;
+    this.lastStepAt = -Infinity;
+    this.minInterval = options.minInterval ?? 160;
+  }
+
+  reset() {
+    this.left.reset();
+    this.right.reset();
+    this.count = 0;
+    this.lastStepAt = -Infinity;
+  }
+
+  setSensitivity(value) {
+    this.left.setSensitivity(value);
+    this.right.setSensitivity(value);
+  }
+
+  addManual() {
+    this.count += 1;
+    return this.count;
+  }
+
+  update(feet, scale, now, countEnabled = true) {
+    const allow = countEnabled && now - this.lastStepAt >= this.minInterval;
+    const footY = (value) => (typeof value === "number" ? value : Number.NaN);
+    const left = this.left.update(footY(feet?.[0]), scale, now, allow);
+    const right = this.right.update(footY(feet?.[1]), scale, now, allow && !left.jumped);
+    const jumped = Boolean(left.jumped || right.jumped);
+    if (jumped) {
+      this.count += 1;
+      this.lastStepAt = now;
+    }
+    return {
+      jumped,
+      ready: left.ready || right.ready,
+      airborne: left.airborne || right.airborne,
+      level: Math.max(left.level, right.level),
+      height: Math.max(left.height, right.height),
+      count: this.count,
+    };
+  }
+}

@@ -1,6 +1,6 @@
-import { JumpCounter } from "./jump-counter.js";
+import { FootStepCounter, JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
-import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203h";
+import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203m";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -60,6 +60,8 @@ const detectCanvas = document.createElement("canvas");
 const detectCtx = detectCanvas.getContext("2d", { alpha: false });
 
 const counter = new JumpCounter();
+const footCounter = new FootStepCounter();
+const FOOT_SENSITIVITY_GAIN = 6;
 const session = {
   mode: "welcome",
   phase: "idle",
@@ -154,7 +156,7 @@ vibrateInput.addEventListener("change", () => {
 });
 manualBtn.addEventListener("click", () => {
   const times = session.multiplier || 1;
-  for (let index = 0; index < times; index += 1) counter.addManual();
+  for (let index = 0; index < times; index += 1) activeCounter().addManual();
   onJump(performance.now());
 });
 
@@ -206,6 +208,7 @@ function applySettings(persist) {
   soundInput.checked = settings.sound;
   vibrateInput.checked = settings.vibrate;
   counter.setSensitivity(SENSITIVITY[level - 1]);
+  footCounter.setSensitivity(SENSITIVITY[level - 1] * FOOT_SENSITIVITY_GAIN);
   if (persist) saveSettings();
 }
 
@@ -398,12 +401,16 @@ function showHud() {
   updateButtons();
 }
 
+function activeCounter() {
+  return session.style === "run" ? footCounter : counter;
+}
+
 function scoreCount() {
-  return counter.count * (session.multiplier || 1);
+  return activeCounter().count * (session.multiplier || 1);
 }
 
 function planName(style, seconds) {
-  const styleName = style === "double" ? "一跳二廻旋" : "一跳一廻旋併腳跳";
+  const styleName = style === "run" ? "一廻旋跑步跳" : style === "double" ? "一跳二廻旋" : "一跳一廻旋併腳跳";
   const length = seconds === 120 ? "2分鐘" : seconds === 60 ? "1分鐘" : `${seconds}秒`;
   return `${styleName} · ${length}`;
 }
@@ -427,7 +434,7 @@ async function startPlan(style, seconds, triggerButton) {
     const token = ++countdownToken;
     resetCounting();
     session.mode = "live";
-    session.style = style === "double" ? "double" : "single";
+    session.style = style === "double" ? "double" : style === "run" ? "run" : "single";
     session.multiplier = 1;
     session.durationMs = seconds * 1000;
     session.planLabel = planName(session.style, seconds);
@@ -594,7 +601,9 @@ function resume() {
 
 function resetCounting() {
   counter.reset();
+  footCounter.reset();
   counter.setSensitivity(SENSITIVITY[settings.sensitivity - 1]);
+  footCounter.setSensitivity(SENSITIVITY[settings.sensitivity - 1] * FOOT_SENSITIVITY_GAIN);
   jumpTimes = [];
   latest = { level: 0, ready: false, airborne: false, count: 0 };
   tracking = { lost: true, feetOk: false, scale: 0, seenAt: 0 };
@@ -757,7 +766,10 @@ function stepLive(now) {
       lastLandmarks = landmarks;
       const signal = landmarks ? extractSignal(landmarks) : null;
       if (signal) {
-        const output = counter.update(signal.y, signal.scale, timestamp, session.phase === "running");
+        const counting = session.phase === "running";
+        const output = session.style === "run"
+          ? footCounter.update(signal.ankles, signal.scale, timestamp, counting)
+          : counter.update(signal.y, signal.scale, timestamp, counting);
         latest = output;
         tracking = { lost: false, feetOk: signal.feetOk, scale: signal.scale, seenAt: timestamp };
         if (output.jumped) onJump(timestamp);
@@ -799,8 +811,12 @@ function extractSignal(landmarks) {
   const shoulderY = (shoulderL.y + shoulderR.y) / 2;
   const scale = Math.abs(hipY - shoulderY);
   if (scale < 0.03) return null;
-  const ankleScore = Math.max(visibility(landmarks[27] || {}), visibility(landmarks[28] || {}));
-  return { y: hipY, scale, feetOk: ankleScore > 0.35 };
+  const leftAnkle = landmarks[27];
+  const rightAnkle = landmarks[28];
+  const ankleY = (landmark) => (landmark && visibility(landmark) >= 0.35 ? landmark.y : null);
+  const ankles = [ankleY(leftAnkle), ankleY(rightAnkle)];
+  const ankleScore = Math.max(visibility(leftAnkle || {}), visibility(rightAnkle || {}));
+  return { y: hipY, scale, feetOk: ankleScore > 0.35, ankles };
 }
 
 function visibility(landmark) {
@@ -813,7 +829,9 @@ function currentStatus() {
     return { text: "示範中", tone: "ok" };
   }
   if (session.phase === "result") return { text: `${session.planLabel}，共 ${scoreCount()} 下`, tone: "ok" };
-  if (session.phase === "countdown") return { text: "聽倒數，準備跳", tone: "ok" };
+  if (session.phase === "countdown") {
+    return { text: session.style === "run" ? "請從側面拍，聽倒數" : "聽倒數，準備跳", tone: "ok" };
+  }
   if (modelError) return { text: "模型載入失敗，請檢查網路後重新整理", tone: "bad" };
   if (!landmarker) return { text: "正在準備辨識模型", tone: "warn" };
   if (!video.videoWidth) return { text: "正在開啟攝影機", tone: "warn" };
@@ -821,8 +839,12 @@ function currentStatus() {
   if (tracking.scale && tracking.scale < 0.09) return { text: "離太遠了，請把手機拿近一點", tone: "warn" };
   if (!latest.ready) return { text: "校正中，請先站好", tone: "warn" };
   if (!tracking.feetOk) {
+    if (session.style === "run") return { text: "請從側面拍攝，讓單腳入鏡", tone: "warn" };
     if (session.phase === "running") return { text: "計次中，腳還沒完整入鏡", tone: "warn" };
     return { text: "看得到人了，再讓腳入鏡會更準", tone: "warn" };
+  }
+  if (session.style === "run" && session.phase === "running") {
+    return { text: latest.airborne ? "單腳離地" : "單腳踏下會計 1 次", tone: "ok" };
   }
   if (session.phase === "running" && latest.airborne) return { text: session.planLabel || "跳起來了", tone: "ok" };
   if (session.phase === "running") return { text: session.planLabel || "計次中", tone: "ok" };
@@ -842,7 +864,7 @@ function updateHint(now) {
   const runningFor = session.phase === "running" ? now - session.startedAt + session.accumulated : 0;
   const show = session.mode === "live"
     && session.phase === "running"
-    && counter.count === 0
+    && scoreCount() === 0
     && runningFor > 8000
     && !tracking.lost
     && latest.ready;

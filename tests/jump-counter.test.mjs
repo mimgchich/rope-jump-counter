@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { JumpCounter } from "../js/jump-counter.js";
+import { FootStepCounter, JumpCounter } from "../js/jump-counter.js";
 import { ropeHop } from "../js/motion.js";
 import { countPhrase, cueForRemaining, numberToChinese, planCue, resultLine, soundParts } from "../js/voice.js";
 
@@ -165,6 +165,10 @@ check("speaks the final count in Chinese", () => {
   assert.equal(planCue("double", 60), "一跳二廻旋1分鐘");
   assert.deepEqual(soundParts(planCue("single", 30)), ["一跳一廻旋併腳跳30秒"]);
   assert.deepEqual(soundParts(planCue("double", 60)), ["一跳二廻旋1分鐘"]);
+  assert.equal(planCue("run", 30), "一廻旋跑步跳30秒");
+  assert.equal(planCue("run", 60), "一廻旋跑步跳1分鐘");
+  assert.equal(planCue("run", 120), "一廻旋跑步跳2分鐘");
+  assert.deepEqual(soundParts(planCue("run", 30)), ["一廻旋跑步跳30秒"]);
   assert.deepEqual(soundParts("開始"), ["開始"]);
   assert.deepEqual(soundParts(countPhrase(123)), ["一", "百", "二", "十", "三", "下"]);
   assert.deepEqual(soundParts(countPhrase(0)), ["沒有計到"]);
@@ -172,6 +176,54 @@ check("speaks the final count in Chinese", () => {
   assert.equal(resultLine(0), "恭喜您獲得\n沒有計到");
   assert.deepEqual(soundParts(resultLine(123)), ["恭喜您獲得", "一", "百", "二", "十", "三", "下"]);
   assert.deepEqual(soundParts(resultLine(0)), ["恭喜您獲得", "沒有計到"]);
+});
+
+check("counts each foot landing once during a running step", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const seconds = 6.2;
+  const scale = 0.2;
+  const ground = 0.72;
+  let jumps = 0;
+  const frames = Math.round(seconds * 30);
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const time = t / 1000;
+    const left = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 0.5, ground });
+    const right = ropeHop(time, { amplitude: 0.08, scale, hz: 1, start: 1, ground });
+    const result = counter.update([left.y, right.y], scale, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  const leftHops = expectedHops(seconds, { hz: 1, start: 0.5 });
+  const rightHops = expectedHops(seconds, { hz: 1, start: 1 });
+  assert.ok(Math.abs(jumps - (leftHops + rightHops)) <= 1, `got ${jumps}`);
+});
+
+check("does not count a foot that stays down", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const frames = Math.round(4 * 30);
+  let jumps = 0;
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const result = counter.update([0.72, 0.72], 0.2, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  assert.equal(jumps, 0);
+});
+
+check("counts one step when both feet land together", () => {
+  const counter = new FootStepCounter({ sensitivity: 0.12 });
+  const seconds = 6.2;
+  const scale = 0.2;
+  let jumps = 0;
+  const frames = Math.round(seconds * 30);
+  for (let i = 0; i < frames; i += 1) {
+    const t = (i * 1000) / 30;
+    const hop = ropeHop(t / 1000, { amplitude: 0.08, scale, hz: 2, start: 0.5, ground: 0.72 });
+    const result = counter.update([hop.y, hop.y], scale, t, true);
+    if (result.jumped) jumps += 1;
+  }
+  const expected = expectedHops(seconds, { hz: 2, start: 0.5 });
+  assert.ok(Math.abs(jumps - expected) <= 1, `got ${jumps}, expected about ${expected}`);
 });
 
 check("counts down the last five seconds and then stops", () => {

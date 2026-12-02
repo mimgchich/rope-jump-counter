@@ -71,7 +71,7 @@
         <li><span>2</span>側面拍攝最準，正面也可以。</li>
         <li><span>3</span>選好時間，聽完倒數再開始跳。</li>
       </ul>
-      <p class="note">一跳一廻旋併腳跳、一跳二廻旋都是每跳一下算 1 次。</p>
+      <p class="note">一廻旋跑步跳請從側面拍，單腳離地再踏下算 1 次。另外兩種每跳一下算 1 次。</p>
       <div id="welcome-plans" class="plans welcome-plans">
         <p class="plan-title">一跳一廻旋併腳跳</p>
         <div class="plan-row">
@@ -83,8 +83,14 @@
         <div class="plan-row two">
           <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="30">30秒</button>
           <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="60">1分鐘</button>
-        </div>
-      </div>
+            </div>
+            <p class="plan-title">一廻旋跑步跳</p>
+            <div class="plan-row">
+              <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="30">30秒</button>
+              <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="60">1分鐘</button>
+              <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="120">2分鐘</button>
+            </div>
+          </div>
       <p id="welcome-error" class="error" hidden></p>
       <button type="button" id="open-camera" class="btn btn-primary" hidden>開啟攝影機</button>
       <button type="button" id="demo-btn" class="btn btn-ghost demo-link">先看示範</button>
@@ -135,6 +141,12 @@
             <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="30">30秒</button>
             <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="60">1分鐘</button>
           </div>
+          <p class="plan-title">一廻旋跑步跳</p>
+          <div class="plan-row">
+            <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="30">30秒</button>
+            <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="60">1分鐘</button>
+            <button type="button" class="btn btn-primary plan-btn" data-style="run" data-seconds="120">2分鐘</button>
+          </div>
         </div>
         <div class="controls" id="run-controls">
           <button type="button" id="reset-btn" class="btn btn-ghost">歸零</button>
@@ -165,11 +177,11 @@
         <input id="vibrate" type="checkbox" checked>
       </label>
       <p id="fps" class="field-help">辨識速度 —</p>
-      <p class="field-help">把手機立著，鏡頭對準全身。一跳一廻旋併腳跳、一跳二廻旋都是每跳一下算 1 次。</p>
+      <p class="field-help">跑步跳請從側面拍，單腳離地再踏下算 1 次。另外兩種也是每跳一下算 1 次。</p>
       <button type="button" id="manual-btn" class="btn btn-ghost">補記一下</button>
       <button type="button" id="settings-done" class="btn btn-primary">完成</button>
     </section>
   </div>
-  <script type="module" src="js/app.js?v=20261203l"></script>
+  <script type="module" src="js/app.js?v=20261203m"></script>
 </body>
 </html>
