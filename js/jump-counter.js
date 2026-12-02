@@ -1,11 +1,11 @@
-export function soleClearanceY(parts) {
+export function footLiftY(parts) {
   const ys = [];
   for (const part of parts || []) {
     const y = typeof part === "number" ? part : part?.y;
     if (Number.isFinite(y)) ys.push(y);
   }
   if (!ys.length) return null;
-  return Math.max(...ys);
+  return Math.min(...ys);
 }
 
 function quantile(values, q) {

@@ -1,4 +1,4 @@
-import { FootStepCounter, JumpCounter, soleClearanceY } from "./jump-counter.js?v=20261203p";
+import { FootStepCounter, JumpCounter, footLiftY } from "./jump-counter.js?v=20261203q";
 import { ropeHop } from "./motion.js";
 import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203m";
 
@@ -7,7 +7,7 @@ const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const SETTINGS_KEY = "rope-settings";
 const BEST_KEY = "rope-best";
-const SENSITIVITY = [0.0282, 0.0211, 0.0141, 0.0106, 0.0078];
+const SENSITIVITY = [0.0141, 0.0106, 0.0071, 0.0053, 0.0039];
 const SENSITIVITY_LABELS = ["很低", "較低", "標準", "較高", "很高"];
 const FALLBACK_CONNECTIONS = [
   [11, 12], [11, 13], [13, 15], [15, 17], [15, 19], [15, 21],
@@ -811,14 +811,14 @@ function extractSignal(landmarks) {
   const shoulderY = (shoulderL.y + shoulderR.y) / 2;
   const scale = Math.abs(hipY - shoulderY);
   if (scale < 0.03) return null;
-  const solePart = (landmark) => (
+  const partY = (landmark) => (
     landmark && visibility(landmark) >= 0.3 && Number.isFinite(landmark.y) ? landmark.y : null
   );
-  const sole = (heel, toe) => {
-    const y = soleClearanceY([solePart(heel), solePart(toe)]);
+  const foot = (ankle, heel, toe) => {
+    const y = footLiftY([partY(ankle), partY(heel), partY(toe)]);
     return y == null ? null : { y };
   };
-  const soles = [sole(landmarks[29], landmarks[31]), sole(landmarks[30], landmarks[32])];
+  const soles = [foot(landmarks[27], landmarks[29], landmarks[31]), foot(landmarks[28], landmarks[30], landmarks[32])];
   return { y: hipY, scale, feetOk: soles.some(Boolean), soles };
 }
 
@@ -842,12 +842,12 @@ function currentStatus() {
   if (tracking.scale && tracking.scale < 0.09) return { text: "離太遠了，請把手機拿近一點", tone: "warn" };
   if (!latest.ready) return { text: "校正中，請先站好", tone: "warn" };
   if (!tracking.feetOk) {
-    if (session.style === "run") return { text: "請從正面拍攝，讓兩腳腳底入鏡", tone: "warn" };
+    if (session.style === "run") return { text: "請從正面拍攝，讓兩腳入鏡", tone: "warn" };
     if (session.phase === "running") return { text: "計次中，腳還沒完整入鏡", tone: "warn" };
     return { text: "看得到人了，再讓腳入鏡會更準", tone: "warn" };
   }
   if (session.style === "run" && session.phase === "running") {
-    return { text: latest.airborne ? "腳底離地" : "腳底離地會計 1 次", tone: "ok" };
+    return { text: latest.airborne ? "腳抬起了" : "腳尖著地或彎腳也算 1 次", tone: "ok" };
   }
   if (session.phase === "running" && latest.airborne) return { text: session.planLabel || "跳起來了", tone: "ok" };
   if (session.phase === "running") return { text: session.planLabel || "計次中", tone: "ok" };
