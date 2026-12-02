@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=20261203">
+  <link rel="stylesheet" href="css/app.css?v=20261203b">
 </head>
 <body>
   <div id="app">
@@ -72,12 +72,23 @@
         <li><span>3</span>選好時間，聽完倒數再開始跳。</li>
       </ul>
       <p class="note">一迴旋每跳一下算 1 次。二迴旋每跳一下算 2 次。</p>
-      <p class="privacy">畫面只在這支手機上運算，不會上傳。第一次使用需要網路，用來載入辨識模型。</p>
-      <div class="welcome-actions">
-        <button type="button" id="open-camera" class="btn btn-primary">開啟攝影機</button>
-        <button type="button" id="demo-btn" class="btn btn-ghost">先看示範</button>
+      <div id="welcome-plans" class="plans welcome-plans">
+        <p class="plan-title">一迴旋</p>
+        <div class="plan-row">
+          <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="30">30秒</button>
+          <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="60">1分鐘</button>
+          <button type="button" class="btn btn-primary plan-btn" data-style="single" data-seconds="120">2分鐘</button>
+        </div>
+        <p class="plan-title">二迴旋</p>
+        <div class="plan-row two">
+          <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="30">30秒</button>
+          <button type="button" class="btn btn-ghost plan-btn" data-style="double" data-seconds="60">1分鐘</button>
+        </div>
       </div>
       <p id="welcome-error" class="error" hidden></p>
+      <button type="button" id="open-camera" class="btn btn-primary" hidden>開啟攝影機</button>
+      <button type="button" id="demo-btn" class="btn btn-ghost demo-link">先看示範</button>
+      <p class="privacy">畫面只在這支手機上運算，不會上傳。第一次使用需要網路，用來載入辨識模型。</p>
       <p class="install-tip">用瀏覽器的「加入主畫面」，下次可以像 App 一樣打開。</p>
     </section>
 
@@ -159,6 +170,6 @@
       <button type="button" id="settings-done" class="btn btn-primary">完成</button>
     </section>
   </div>
-  <script type="module" src="js/app.js?v=20261203"></script>
+  <script type="module" src="js/app.js?v=20261203b"></script>
 </body>
 </html>

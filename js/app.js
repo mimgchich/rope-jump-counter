@@ -38,6 +38,7 @@ const averageEl = document.querySelector("#average");
 const bestEl = document.querySelector("#best");
 const scoreCard = document.querySelector(".score-card");
 const plansEl = document.querySelector("#plans");
+const welcomePlans = document.querySelector("#welcome-plans");
 const runControls = document.querySelector("#run-controls");
 const timeLabel = document.querySelector("#time-label");
 const startBtn = document.querySelector("#start-btn");
@@ -134,11 +135,8 @@ resetBtn.addEventListener("click", () => {
   }
   resetCounting();
 });
-plansEl.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-seconds]");
-  if (!button) return;
-  startPlan(button.dataset.style, Number(button.dataset.seconds));
-});
+plansEl.addEventListener("click", onPlanClick);
+welcomePlans.addEventListener("click", onPlanClick);
 flipBtn.addEventListener("click", flipCamera);
 settingsBtn.addEventListener("click", () => setSettingsOpen(settingsPanel.hidden));
 settingsDone.addEventListener("click", () => setSettingsOpen(false));
@@ -267,7 +265,13 @@ async function loadLandmarker() {
   }
 }
 
-async function openCamera() {
+function onPlanClick(event) {
+  const button = event.target.closest("button[data-seconds]");
+  if (!button) return;
+  startPlan(button.dataset.style, Number(button.dataset.seconds), button);
+}
+
+async function openCamera(triggerButton) {
   showError("");
   if (!window.isSecureContext) {
     showError("請用 localhost 或 https 開啟，瀏覽器才會允許攝影機。");
@@ -278,7 +282,8 @@ async function openCamera() {
     return;
   }
 
-  const trigger = welcome.hidden ? startBtn : openBtn;
+  const trigger = triggerButton || (welcome.hidden ? startBtn : openBtn);
+  const triggerLabel = trigger.textContent;
   trigger.disabled = true;
   trigger.textContent = "開啟中…";
   try {
@@ -303,8 +308,8 @@ async function openCamera() {
     showError(cameraErrorMessage(error));
   } finally {
     trigger.disabled = false;
-    if (trigger === openBtn) trigger.textContent = "開啟攝影機";
-    else updateButtons();
+    if (trigger === startBtn) updateButtons();
+    else trigger.textContent = triggerLabel;
   }
 }
 
@@ -404,20 +409,20 @@ function planName(style, seconds) {
   return `${styleName} · ${length}`;
 }
 
-async function ensureStream() {
+async function ensureStream(triggerButton) {
   const live = stream?.getVideoTracks?.().some((track) => track.readyState === "live");
   if (live && video.srcObject) return true;
-  await openCamera();
+  await openCamera(triggerButton);
   return Boolean(stream);
 }
 
-async function startPlan(style, seconds) {
+async function startPlan(style, seconds, triggerButton) {
   if (startingPlan || session.phase === "countdown" || session.phase === "running") return;
   if (!Number.isFinite(seconds) || seconds <= 0) return;
   startingPlan = true;
   prepareSpeech();
   try {
-    const ready = await ensureStream();
+    const ready = await ensureStream(triggerButton);
     if (!ready) return;
     clearAnnouncements();
     const token = ++countdownToken;
