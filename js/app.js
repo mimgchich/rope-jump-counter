@@ -1,6 +1,6 @@
 import { JumpCounter } from "./jump-counter.js";
 import { ropeHop } from "./motion.js";
-import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203g";
+import { OPENING_CUES, countPhrase, cueForRemaining, planCue, prepareSpeech, resultLine, speak, stopSpeech, unlockSound } from "./voice.js?v=20261203h";
 
 const VISION_VERSION = "1.2.3";
 const WASM_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VERSION}/wasm`;
@@ -403,7 +403,7 @@ function scoreCount() {
 }
 
 function planName(style, seconds) {
-  const styleName = style === "double" ? "一跳二廻旋" : "一跳一廻旋拼腳跳";
+  const styleName = style === "double" ? "一跳二廻旋" : "一跳一廻旋併腳跳";
   const length = seconds === 120 ? "2分鐘" : seconds === 60 ? "1分鐘" : `${seconds}秒`;
   return `${styleName} · ${length}`;
 }
